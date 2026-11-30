@@ -30,19 +30,13 @@ var im0 = makeImg(p.main, IMG_W, p.name);
 pic.appendChild(im0);
 modalImgs.push({ color: null, img: im0 });
 }
-var __seen = {}; if (p.main) __seen[p.main] = 1;
-cols.forEach(function (c) { __seen[c.imageId] = 1; });
 cols.forEach(function (c) {
 var im = makeImg(c.imageId, IMG_W, p.name + ' ' + c.name);
 pic.appendChild(im);
 modalImgs.push({ color: c, img: im });
-(c.alts || []).forEach(function (id) {
-if (__seen[id]) return; __seen[id] = 1;
-var ia = makeImg(id, IMG_W, p.name + ' ' + c.name);
-pic.appendChild(ia);
-modalImgs.push({ color: c, img: ia });
 });
-});
+var __seen = {}; if (p.main) __seen[p.main] = 1;
+cols.forEach(function (c) { __seen[c.imageId] = 1; });
 (p.gallery || []).forEach(function (id) {
 if (__seen[id]) return; __seen[id] = 1;
 var ig = makeImg(id, IMG_W, p.name);
