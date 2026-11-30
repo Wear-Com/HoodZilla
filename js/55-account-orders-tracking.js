@@ -13,6 +13,30 @@
   function N(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  /* ---- سلة وبيانات كل حساب (hz_cart@رقم / hz_cust@رقم). hz_owner = صاحب السلة والبيانات الحالية، فاضي = زائر من غير حساب ---- */
+  function ownerStash(ph) { if (!ph) return; lsSet('hz_cart@' + ph, lsGet('hz_cart')); lsSet('hz_cust@' + ph, lsGet('hz_cust')); }
+  function reloadLive(resetPromo) {
+    try { loadCart(); } catch (e) {}
+    if (resetPromo) { try { promoApplied = null; savePromo(); } catch (e) {} }
+    try { updateBadge(); } catch (e) {}
+    try { if (window.__hzCustReload) window.__hzCustReload(); } catch (e) {}
+    try { var cp = document.getElementById('cart'); if (cp && cp.classList.contains('open') && typeof renderCart === 'function') renderCart(); } catch (e) {}
+  }
+  function switchOwner(ph) {
+    var prev = lsGet('hz_owner') || '';
+    if (prev === ph) return;
+    var kc = 'hz_cart@' + ph, ku = 'hz_cust@' + ph;
+    if (prev) {                                              // تغيير حساب: سلة وبيانات الحساب القديم تتحفظ عليه، والجديد ياخد بتوعه
+      ownerStash(prev);
+      lsSet('hz_cart', lsGet(kc)); lsSet('hz_cust', lsGet(ku)); lsSet('hz_owner', ph); reloadLive(true); return;
+    }
+    var lc = []; try { lc = JSON.parse(lsGet('hz_cart') || '[]'); } catch (e) {}   // زائر من غير حساب: السلة تفضل زي ما هي
+    if (!(lc && lc.length) && lsGet(kc)) lsSet('hz_cart', lsGet(kc));
+    var cu = {}; try { cu = JSON.parse(lsGet('hz_cust') || '{}') || {}; } catch (e) {}
+    if (!(cu.name || cu.phone || cu.address) && lsGet(ku)) lsSet('hz_cust', lsGet(ku));
+    lsSet('hz_owner', ph); reloadLive(false);
+  }
+  if (SESS && PHONE && !lsGet('hz_owner')) lsSet('hz_owner', PHONE);
 
   var SVG = {
     box: '<svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
@@ -34,7 +58,7 @@
     '.hzit{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(216,180,114,.14)}.hzit:first-child{border-top:0}.hzit .th{position:relative;width:52px;height:68px;border-radius:8px;overflow:hidden;background:#2a241b;flex:none}.hzit .th img{width:100%;height:100%;object-fit:cover}.hzit .in{flex:1;min-width:0}.hzit .in b{display:block;font-size:13.5px}.hzit .in small{display:block;color:var(--muted);font-size:12px}.hzit .in .cx{font-size:11.5px;color:var(--gold)}.hzit .pr{font-weight:900;color:var(--gold-2);font-size:14px;white-space:nowrap}' +
     '.hzsec{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px;background:rgba(255,255,255,.02)}.hzsec h5{color:var(--gold-2);font-size:13px;margin-bottom:6px}.hztb2{width:100%;font-size:13px;border-collapse:collapse}.hztb2 td{padding:4px 0}.hztb2 td:last-child{text-align:left;font-weight:700}.hztb2 tr.t td{border-top:1px solid var(--line);padding-top:8px;font-size:15px;color:var(--gold-2);font-weight:900}.hztb2 .d td:last-child{color:var(--green)}' +
     '.hzchip{display:inline-block;border-radius:20px;padding:3px 12px;font-size:12px;font-weight:800;background:rgba(216,180,114,.15);color:var(--gold-2)}.hzrt{border:1px solid rgba(216,180,114,.25);border-radius:12px;padding:10px;margin:8px 0}.hzrt label{display:flex;gap:8px;align-items:center;font-size:13px}.hzrt input[type=checkbox]{width:auto!important}.hzrt .sub{margin-top:8px;display:flex;flex-direction:column;gap:6px}.hzseg{display:flex;gap:8px}.hzseg button{flex:1;padding:8px;border-radius:20px;border:1px solid var(--gold);background:transparent;color:var(--gold-2);font-family:inherit;font-weight:700;cursor:pointer}.hzseg button.on{background:linear-gradient(135deg,var(--gold-2),var(--gold));color:#1a1408}.hzaddr{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid rgba(216,180,114,.25);border-radius:10px;padding:8px 10px;font-size:13px}.hzaddr button{border:0;background:none;color:#ffb3a6;cursor:pointer;font-size:18px}' +
-    '.hztab button{min-height:44px;line-height:1.5;padding:10px 6px;font-size:15px;white-space:nowrap}.hztab{margin-top:4px}.hzauth{min-height:0!important;scrollbar-width:none;-ms-overflow-style:none}.hzauth::-webkit-scrollbar{display:none}.hzlink{color:var(--gold-2);font-weight:800;text-decoration:underline;cursor:pointer}#hztr .hzin input:-webkit-autofill,#hztr .hzin input:-webkit-autofill:hover,#hztr .hzin input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 1000px var(--panel) inset!important;box-shadow:0 0 0 1000px var(--panel) inset!important;-webkit-text-fill-color:var(--ink)!important;caret-color:var(--ink);transition:background-color 99999s ease-in-out 0s}#hztr .hzin input:autofill{background-color:var(--panel)!important;color:var(--ink)!important}.hzcomp{text-align:center;padding:22px 14px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,rgba(216,180,114,.1),rgba(216,180,114,.02))}.hzcomp .ic{width:62px;height:62px;border-radius:50%;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;border:1px solid var(--gold);color:var(--gold-2);background:rgba(216,180,114,.1)}.hzcomp h4{font-size:18px;color:var(--gold-2);margin-bottom:6px}.hzcomp p{font-size:13.5px;line-height:1.9;color:var(--muted);margin-bottom:16px}.hzcomp .bt{display:flex;flex-direction:column;gap:8px}.hzcomp .btn{width:100%;margin:0}.hzlater{background:none;border:0;color:var(--muted);font-family:inherit;font-size:13.5px;padding:8px;cursor:pointer}.hzokb{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:200;background:#241f17;border:1px solid rgba(84,212,149,.6);border-radius:16px;padding:18px 28px;display:flex;flex-direction:column;align-items:center;gap:8px;color:#fff;box-shadow:0 12px 40px rgba(0,0,0,.6);transition:opacity .4s}.hzokb.out{opacity:0}.hzfg{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}.hzfg .hzib{width:32px;height:32px;flex:none}#hzhb .hzib{backdrop-filter:blur(4px)}';
+    '.hztab button{min-height:44px;line-height:1.5;padding:10px 6px;font-size:15px;white-space:nowrap}.hztab{margin-top:4px}.hzauth{min-height:0!important;scrollbar-width:none;-ms-overflow-style:none}.hzauth::-webkit-scrollbar{display:none}.hzlink{color:var(--gold-2);font-weight:800;text-decoration:underline;cursor:pointer}#hztr .hzin input:-webkit-autofill,#hztr .hzin input:-webkit-autofill:hover,#hztr .hzin input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 1000px var(--panel) inset!important;box-shadow:0 0 0 1000px var(--panel) inset!important;-webkit-text-fill-color:var(--ink)!important;caret-color:var(--ink);transition:background-color 99999s ease-in-out 0s}#hztr .hzin input:autofill{background-color:var(--panel)!important;color:var(--ink)!important}.hzcomp{text-align:center;padding:22px 14px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,rgba(216,180,114,.1),rgba(216,180,114,.02))}.hzcomp .ic{width:62px;height:62px;border-radius:50%;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;border:1px solid var(--gold);color:var(--gold-2);background:rgba(216,180,114,.1)}.hzcomp h4{font-size:18px;color:var(--gold-2);margin-bottom:6px}.hzcomp p{font-size:13.5px;line-height:1.9;color:var(--muted);margin-bottom:16px}.hzcomp .bt{display:flex;flex-direction:column;gap:8px}.hzcomp .btn{width:100%;margin:0}.hzlater{background:none;border:0;color:var(--muted);font-family:inherit;font-size:13.5px;padding:8px;cursor:pointer}.hzokb{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:200;background:#241f17;border:1px solid rgba(84,212,149,.6);border-radius:16px;padding:18px 28px;display:flex;flex-direction:column;align-items:center;gap:8px;color:#fff;box-shadow:0 12px 40px rgba(0,0,0,.6);transition:opacity .4s}.hzokb.out{opacity:0}.hzfg{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}.hzfg .hzib{width:32px;height:32px;flex:none}#hzhb .hzib{backdrop-filter:blur(4px)}.hzhd h3 .hzsub{display:block;font-size:12px;font-weight:600;color:var(--muted);line-height:1.4;margin-top:2px}.hzhd h3 .hznm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hzts0{display:flex;justify-content:center;min-height:0}';
   document.head.appendChild(css);
 
   var ov = document.createElement('div'); ov.id = 'hztr'; ov.className = 'hzo'; ov.innerHTML = '<div class="hzs"></div>'; document.body.appendChild(ov);
@@ -52,7 +76,7 @@
   function ib(id, svg, tip) { return '<button class="hzib" type="button" id="' + id + '" data-tip="' + tip + '" aria-label="' + tip + '">' + svg + '</button>'; }
   function head(title, o) {
     o = o || {};
-    return '<div class="hzhd">' + (o.back ? ib('hzbk', SVG.back, 'رجوع') : '') + '<h3>' + title + '</h3>' + (o.refresh ? ib('hzrf', SVG.refresh, 'تحديث') : '') + (o.out ? ib('hzlo', SVG.out, 'تسجيل خروج') : '') + ib('hztx', SVG.x, 'إغلاق') + '</div>';
+    return '<div class="hzhd">' + (o.back ? ib('hzbk', SVG.back, 'رجوع') : '') + '<h3>' + title + (o.sub ? '<small class="hzsub" dir="ltr">' + o.sub + '</small>' : '') + '</h3>' + (o.refresh ? ib('hzrf', SVG.refresh, 'تحديث') : '') + (o.out ? ib('hzlo', SVG.out, 'تسجيل خروج') : '') + ib('hztx', SVG.x, 'إغلاق') + '</div>';
   }
   function bind(o) {
     o = o || {};
@@ -78,13 +102,26 @@
   var NAME_MSG = 'اكتب الاسم ثنائي على الأقل (كل كلمة حرفين أو أكتر)';
   window.__hzConfirm = cfm; window.__hzOk = okBox; window.__hzNameOk = nameOk; window.__hzNameMsg = NAME_MSG;
   function setSess(s) { SESS = s || ''; lsSet('hz_sess', SESS || null); if (!SESS) { PROFILE = null; ORDERS = []; OT = 0; lsSet('hz_ords', null); document.dispatchEvent(new CustomEvent('hzprof', { detail: null })); lsSet('hz_prof', null); dot(false); } }
-  function logout() { setSess(''); lsSet('hz_seen', null); auth('in'); }
-  var ERR = { no_account: 'مفيش حساب بالرقم ده.', locked_reg: 'محاولات التحقق من رقم الفاتورة زادت. جرّب بعد شوية', name: NAME_MSG, bad_login: 'الرقم أو الباسورد غلط', locked: 'محاولات كتير غلط. جرب بعد شوية', exists: 'الرقم ده مسجّل قبل كده. ادخل بالباسورد', need_invoice: 'عندك طلبات قبل كده. اكتب رقم فاتورة من طلباتك عشان نتأكد إنك صاحب الرقم', bad_invoice: 'رقم الفاتورة مش بتاع الرقم ده', invalid: 'راجع البيانات (الباسورد 6 حروف على الأقل)', not_found: 'مش لاقيين الطلب ده', cannot: 'مينفعش دلوقتي، كلمنا على واتساب', closed: 'مدة الاسترجاع خلصت', zone_changed: 'العنوان الجديد سعر شحنه مختلف. كلمنا على واتساب', shipping_unavailable: 'الشحن غير متاح للمدينة دي' };
+  function logout() { ownerStash(lsGet('hz_owner') || PHONE); lsSet('hz_cart', null); lsSet('hz_cust', null); lsSet('hz_owner', null); reloadLive(true); setSess(''); lsSet('hz_seen', null); auth('in'); }
+  var ERR = { no_account: 'مفيش حساب بالرقم ده.', locked_reg: 'محاولات التحقق من رقم الفاتورة زادت. جرّب بعد شوية', name: NAME_MSG, bad_login: 'الرقم أو الباسورد غلط', locked: 'محاولات كتير غلط. جرب بعد شوية', exists: 'الرقم ده مسجّل قبل كده. ادخل بالباسورد', need_invoice: 'عندك طلبات قبل كده. اكتب رقم فاتورة من طلباتك عشان نتأكد إنك صاحب الرقم', bad_invoice: 'رقم الفاتورة مش بتاع الرقم ده', invalid: 'راجع البيانات (الباسورد 6 حروف على الأقل)', not_found: 'مش لاقيين الطلب ده', cannot: 'مينفعش دلوقتي، كلمنا على واتساب', closed: 'مدة الاسترجاع خلصت', zone_changed: 'العنوان الجديد سعر شحنه مختلف. كلمنا على واتساب', shipping_unavailable: 'الشحن غير متاح للمدينة دي', human: 'محتاجين نتأكد إنك مش روبوت، استنى لحظة وجرب تاني' };
   function dt(t) { try { return new Date(t).toLocaleDateString(document.documentElement.getAttribute('lang') === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } }
   function dot(on) { var d = $$('hztdot'); if (d) d.style.display = on ? 'block' : 'none'; }
 
   /* ---------- دخول / تسجيل ---------- */
-  var AUTHP = '';
+  var AUTHP = '', TSTOK = '', TSID = null;
+  function tsKey() { var s = window.__hzSET; return s && s['TURNSTILE_SITE_KEY'] ? String(s['TURNSTILE_SITE_KEY']) : ''; }
+  function tsMount() {                                       // Turnstile على الدخول وإنشاء الحساب (نفس مفتاح الطلب)
+    TSTOK = ''; TSID = null;
+    var key = tsKey(); if (!key || !$$('hztts')) return;
+    if (!window.turnstile && !document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]')) { var sc = document.createElement('script'); sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; sc.async = true; document.head.appendChild(sc); }
+    var n = 0, iv = setInterval(function () {
+      if (!$$('hztts')) { clearInterval(iv); return; }
+      if (window.turnstile && window.turnstile.render) {
+        clearInterval(iv);
+        try { TSID = window.turnstile.render('#hztts', { sitekey: key, theme: 'dark', callback: function (x) { TSTOK = x; }, 'expired-callback': function () { TSTOK = ''; }, 'error-callback': function () { TSTOK = ''; } }); } catch (e) { TSID = null; }
+      } else if (++n > 60) clearInterval(iv);
+    }, 200);
+  }
   function auth(mode, note) {
     var reg = mode === 'reg';
     var fld = '<input id="hztp" name="username" type="tel" dir="ltr" inputmode="numeric" autocomplete="username" placeholder="رقم الموبايل" value="' + E(AUTHP || PHONE) + '">';
@@ -93,9 +130,9 @@
     if (reg) fld += '<input id="hztw2" type="password" placeholder="تأكيد الباسورد" autocomplete="new-password"><div class="hzn">لو عندك طلبات قبل كده اكتب رقم فاتورة من طلباتك:</div><div class="hzpre"><span>HZ-</span><input id="hzti" inputmode="numeric" placeholder="1001"></div>';
     box.innerHTML = head('تتبع طلباتك') + (note ? '<div class="hzb" style="margin-bottom:8px">' + note + '</div>' : '') +
       '<div class="hztab" role="tablist"><button type="button" data-m="in" class="' + (reg ? '' : 'on') + '">دخول</button><button type="button" data-m="reg" class="' + (reg ? 'on' : '') + '">حساب جديد</button></div>' +
-      '<form class="hzin" id="hztf" novalidate>' + fld + '<div class="hzb" id="hztm" role="alert"></div><button class="btn add" type="submit" id="hztg">' + (reg ? 'إنشاء حساب' : 'دخول') + '</button>' +
+      '<form class="hzin" id="hztf" novalidate>' + fld + '<div id="hztts"></div><div class="hzb" id="hztm" role="alert"></div><button class="btn add" type="submit" id="hztg">' + (reg ? 'إنشاء حساب' : 'دخول') + '</button>' +
       (reg ? '' : '<div class="hzfg"><span>نسيت الباسورد؟</span><button class="hzib" type="button" id="hzfw" data-tip="كلمنا على واتساب" aria-label="واتساب">' + SVG.wa + '</button></div><div class="hzin" id="hzfb" style="display:none"><input id="hzfn" placeholder="اكتب اسمك"><button class="btn wa" type="button" id="hzfs">ابعت على واتساب</button></div>') + '</form>';
-    bind();
+    bind(); tsMount();
     var m = $$('hztm');
     function setMsg(txt, linkTxt, linkMode) {
       m.textContent = txt || '';
@@ -123,12 +160,14 @@
         if (!nameOk($$('hztn').value)) { setMsg(NAME_MSG); return; }
         if ($$('hztw2').value !== pw) { setMsg('الباسورد وتأكيده مش متطابقين'); return; }
       }
+      if (tsKey() && !TSTOK) { setMsg('استنى لحظة، بنتأكد إنك مش روبوت'); return; }
       setMsg('استنى لحظة...'); b.disabled = true;
       var inv = reg && $$('hzti').value ? 'HZ-' + $$('hzti').value : '';
-      postApi({ type: reg ? 'track_register' : 'track_login', phone: ph, pass: pw, inv: inv, name: reg ? $$('hztn').value.trim() : '' }, function (r) {
+      postApi({ type: reg ? 'track_register' : 'track_login', phone: ph, pass: pw, inv: inv, name: reg ? $$('hztn').value.trim() : '', cf: TSTOK }, function (r) {
         b.disabled = false;
+        try { if (window.turnstile && TSID !== null) window.turnstile.reset(TSID); } catch (x) {} TSTOK = '';
         if (r && r.ok) {
-          PHONE = ph; AUTHP = ''; lsSet('hz_phone', ph); lsSet('hz_reg', '1'); setSess(r.sess);
+          PHONE = ph; AUTHP = ''; lsSet('hz_phone', ph); lsSet('hz_reg', '1'); switchOwner(ph); setSess(r.sess);
           if (r.welcome) { lsSet('hz_welcome', JSON.stringify(r.welcome)); }
           if (r.mustChange) changePass(); else afterLogin(reg);
           return;
@@ -165,17 +204,27 @@
     postApi({ type: 'track_profile', sess: SESS }, function (r) {
       if (r && r.ok) { PROFILE = r.profile; document.dispatchEvent(new CustomEvent('hzprof', { detail: pubProf(PROFILE) })); }
       var done = PROFILE && PROFILE.name && PROFILE.age && PROFILE.addrs && PROFILE.addrs.length;
-      if (!done && lsGet('hz_skipprof') !== '1') { complete(); } else ordersView();
+      if (!done && lsGet('hz_skipprof') !== '1') { complete(); } else profileView();
     }, 30000);
   }
   function complete() {
     box.innerHTML = head('أهلاً بيك') + '<div class="hzcomp"><div class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></div><h4>كمّل بياناتك</h4><p>الاسم والسن وعنوان محفوظ، وبعدها تطلب بضغطة واحدة من غير ما تكتب كل مرة.</p><div class="bt"><button class="btn add" type="button" id="hzcy">كمّل بياناتي</button><button class="hzlater" type="button" id="hzcn">لاحقاً</button></div></div>'; bind();
-    $$('hzcy').onclick = profileView; $$('hzcn').onclick = function () { lsSet('hz_skipprof', '1'); ordersView(); };
+    $$('hzcy').onclick = profileView; $$('hzcn').onclick = function () { lsSet('hz_skipprof', '1'); profileView(); };
   }
 
   /* ---------- الملف الشخصي والعناوين ---------- */
   function profileView() {
     if (!SESS) { auth('in'); return; }
+    if (!PROFILE) {                                          // البروفايل لسه ما اتحمّلش (فتح الصفحة): نحمّله قبل ما نرسم، بدل "مفيش عناوين محفوظة" غلط
+      box.innerHTML = head('حسابي') + '<div class="hzn">استنى لحظة...</div>'; bind();
+      postApi({ type: 'track_profile', sess: SESS }, function (r) {
+        if (r && r.ok) { PROFILE = r.profile; document.dispatchEvent(new CustomEvent('hzprof', { detail: pubProf(PROFILE) })); profileView(); return; }
+        if (r && r.error === 'session') { setSess(''); auth('in', 'سجّل دخول تاني'); return; }
+        box.innerHTML = head('حسابي') + '<div class="hzb">مشكلة في النت، جرب تاني</div><div class="hzacts"><button type="button" id="hzpr">إعادة المحاولة</button></div>'; bind();
+        $$('hzpr').onclick = profileView;
+      }, 30000);
+      return;
+    }
     if (window.__hzLoadGeo) window.__hzLoadGeo();
     var P = PROFILE || { name: '', age: '', ph2: '', addrs: [] }, A = (P.addrs || []).slice(), adding = false, base = '';
     function snap() { return JSON.stringify([P.name || '', String(P.age || ''), P.ph2 || '', A]); }
@@ -192,7 +241,7 @@
       var G = window.__hzGeo || {}, gs = Object.keys(G);
       var list = A.length ? A.map(function (a, i) { return '<div class="hzaddr"><button type="button" class="hzstar' + (i === 0 ? ' on' : '') + '" data-s="' + i + '" aria-label="عنوان أساسي" title="' + (i === 0 ? 'العنوان الأساسي' : 'اجعله العنوان الأساسي') + '">' + (i === 0 ? '★' : '☆') + '</button><span><b>' + E(a.l || 'عنوان') + (i === 0 ? ' <em class="hzdef">أساسي</em>' : '') + '</b><br><small>' + E(a.gov + ' - ' + a.city + ' - ' + a.a) + '</small></span><button type="button" data-d="' + i + '" aria-label="حذف">×</button></div>'; }).join('') : '<div class="hzn">مفيش عناوين محفوظة.</div>';
       var form = adding ? '<div class="hzin" style="margin-top:8px"><input id="hzal" placeholder="اسم العنوان (البيت / الشغل)"><div class="hzr" style="display:flex;gap:8px"><select id="hzag" style="flex:1"><option value="">اختار المحافظة</option>' + gs.map(function (g) { return '<option>' + E(g) + '</option>'; }).join('') + '</select><select id="hzac" style="flex:1"><option value="">اختار المدينة</option></select></div><textarea id="hzad2" placeholder="العنوان بالتفصيل"></textarea><div style="display:flex;gap:8px"><button type="button" class="btn add" id="hzaa" style="padding:10px;flex:2">إضافة العنوان</button><button type="button" class="hzghost" id="hzac0" style="flex:1">إلغاء</button></div></div>' : (A.length < 6 ? '<button type="button" class="hzghost" id="hzan" style="width:100%;margin-top:8px">+ إضافة عنوان جديد</button>' : '');
-      box.innerHTML = head('حسابي') + '<div class="hzin"><div class="hzn">الرقم: <b dir="ltr">' + E(PHONE) + '</b></div><input id="hzpn" placeholder="الاسم الثنائي" value="' + E(P.name) + '"><div class="hzr" style="display:flex;gap:8px"><input id="hzpa" inputmode="numeric" maxlength="2" placeholder="السن" value="' + E(P.age) + '" style="flex:1"><input id="hzp2" type="tel" dir="ltr" placeholder="رقم تاني (اختياري)" value="' + E(P.ph2) + '" style="flex:2"></div>' +
+      box.innerHTML = head(P.name ? '<span class="hznm">' + E(P.name) + '</span>' : 'حسابي', { sub: E(PHONE) }) + '<div class="hzin"><input id="hzpn" placeholder="الاسم الثنائي" value="' + E(P.name) + '"><div class="hzr" style="display:flex;gap:8px"><input id="hzpa" inputmode="numeric" maxlength="2" placeholder="السن" value="' + E(P.age) + '" style="flex:1"><input id="hzp2" type="tel" dir="ltr" placeholder="رقم تاني (اختياري)" value="' + E(P.ph2) + '" style="flex:2"></div>' +
         '<div class="hzsec"><h5>عناويني</h5>' + list + form + '</div>' +
         '<div class="hzb" id="hzpm"></div><button class="btn add" type="button" id="hzps" disabled>حفظ بياناتي</button>' +
         '<button class="hzghost" type="button" id="hzpo2" style="width:100%">تتبع الطلبات</button><button class="hzghost hzout" type="button" id="hzpl">تسجيل خروج</button></div>';

@@ -14,6 +14,7 @@ function showModalImg(i) {
 modalImgs.forEach(function (m, k) { m.img.className = k === i ? 'on' : ''; });
 if (modalImgs[i]) modalImgs[i].img.load();
 modalIdx = i;
+var __cc = $('mpic').querySelector('.ccount'); if (__cc) __cc.textContent = (i + 1) + '/' + modalImgs.length;
 }
 
 
@@ -29,11 +30,26 @@ var im0 = makeImg(p.main, IMG_W, p.name);
 pic.appendChild(im0);
 modalImgs.push({ color: null, img: im0 });
 }
+var __seen = {}; if (p.main) __seen[p.main] = 1;
+cols.forEach(function (c) { __seen[c.imageId] = 1; });
 cols.forEach(function (c) {
 var im = makeImg(c.imageId, IMG_W, p.name + ' ' + c.name);
 pic.appendChild(im);
 modalImgs.push({ color: c, img: im });
+(c.alts || []).forEach(function (id) {
+if (__seen[id]) return; __seen[id] = 1;
+var ia = makeImg(id, IMG_W, p.name + ' ' + c.name);
+pic.appendChild(ia);
+modalImgs.push({ color: c, img: ia });
 });
+});
+(p.gallery || []).forEach(function (id) {
+if (__seen[id]) return; __seen[id] = 1;
+var ig = makeImg(id, IMG_W, p.name);
+pic.appendChild(ig);
+modalImgs.push({ color: null, img: ig });
+});
+if (modalImgs.length > 1) pic.appendChild(el('div', 'ccount', ''));
 showModalImg(0);
 if (!p.main) startModalTimer();
 }
@@ -203,3 +219,10 @@ clearHash();
 }
 $('close').addEventListener('click', closeModal);
 $('modal').addEventListener('click', function (e) { if (e.target === this) closeModal(); });
+(function () {
+var pc = $('mpic'), x0 = null, swiped = false;
+function step(d) { if (modalImgs.length < 2) return; stopModalTimer(); showModalImg((modalIdx + d + modalImgs.length) % modalImgs.length); }
+pc.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; swiped = false; }, { passive: true });
+pc.addEventListener('touchend', function (e) { if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 40) { swiped = true; step(dx < 0 ? 1 : -1); } }, { passive: true });
+pc.addEventListener('click', function (e) { if (swiped) { swiped = false; return; } if (e.target.closest && e.target.closest('button, a, .hzvw')) return; step(1); });
+})();

@@ -1,6 +1,6 @@
 /* FILE: js/39-cart-render-open-close-and-send.js
-   رسم السلة renderCart وفتح/قفل السلة وتسجيل الطلب وزر الإرسال
-   (جزء من HoodZilla — بيتحمّل بالترتيب من index.html، والـ global scope مشترك بين كل الملفات. راجع FILES-GUIDE.md) */
+ رسم السلة renderCart وفتح/قفل السلة وتسجيل الطلب وزر الإرسال
+ (جزء من HoodZilla — بيتحمّل بالترتيب من index.html، والـ global scope مشترك بين كل الملفات. راجع MAP-Web.md) */
 function buildOrderMsg() {
 var pr = calcPricing();
 var lines = [T_GREET];
@@ -36,6 +36,7 @@ foot.style.display = 'none';
 nudge.style.display = 'none';
 $('promobox').style.display = 'none';
 $('csum').style.display = 'none';
+if (window.HZ && HZ.undoPlace) HZ.undoPlace();
 return;
 }
 foot.style.display = 'flex';
@@ -65,6 +66,7 @@ if (it.size) meta.push(T_SIZE + ': ' + it.size);
 info.appendChild(el('div', 'cmeta', meta.join(' | ')));
 if (it.cx && window.cxParts) { window.cxParts(it.cx).forEach(function (pt) { var d = el('div', 'cx clk'); d.appendChild(el('b', '', pt[0])); d.appendChild(el('span', '', pt[1])); d.addEventListener('click', function () { editCartItem(it); }); info.appendChild(d); }); }
 info.appendChild(el('div', 'cprice', fmt((toNum(it.price) + (it.fee || 0)) * it.qty) + ' ' + CURRENCY));
+if (window.__hzSO && window.__hzSO.indexOf(it) > -1) { row.classList.add('hzso'); info.appendChild(el('div', 'hzsom', 'خلص من المخزون، شيله من السلة عشان تكمّل')); }
 row.appendChild(info);
 var side = el('div', 'cside');
 side.appendChild(el('div', 'ccode', dcode(it.code)));
@@ -84,6 +86,7 @@ side.appendChild(del);
 row.appendChild(side);
 list.appendChild(row);
 });
+if (window.HZ && HZ.undoPlace) HZ.undoPlace();
 var pr = calcPricing();
 
 var r = pr.n % 4, msg = '';

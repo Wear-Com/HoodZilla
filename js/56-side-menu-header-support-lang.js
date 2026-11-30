@@ -1,6 +1,6 @@
 /* FILE: js/56-side-menu-header-support-lang.js
    الهيدر والقايمة الجانبية والدعم والآراء وصفحة المنتجات الخاصة وتبديل اللغة
-   (جزء من HoodZilla — بيتحمّل بالترتيب من index.html، والـ global scope مشترك بين كل الملفات. راجع FILES-GUIDE.md) */
+   (جزء من HoodZilla — بيتحمّل بالترتيب من index.html، والـ global scope مشترك بين كل الملفات. راجع MAP-Web.md) */
 (function () {
   /* ===================== القايمة الجانبية + الهيدر + عناوين إنجليزي + صفحة المنتجات الخاصة + أيقونات الكروت ===================== */
   var $$ = function (i) { return document.getElementById(i); }, SP = { psz: [], pz: [], pt: [] }, SXX = {};
@@ -33,6 +33,7 @@
     '.hzspg .gr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(min-width:760px){.hzspg .gr{grid-template-columns:repeat(4,1fr)}}.hzspg .pc{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);cursor:pointer;text-align:center;padding-bottom:8px}.hzspg .pc .im{position:relative;padding-top:120%;background:#2a241b;overflow:hidden}.hzspg .pc .im img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .6s}.hzspg .pc .im img.on{opacity:1}.hzspg .pc b{display:block;font-size:13.5px;margin:8px 6px 2px}.hzspg .pc span{font-size:12px;color:var(--gold-2)}' +
     '.hzspic{position:absolute;bottom:8px;left:8px;display:flex;gap:5px;z-index:3}.hzspic i{width:26px;height:26px;border-radius:50%;background:rgba(20,17,13,.78);border:1px solid rgba(216,180,114,.6);display:flex;align-items:center;justify-content:center;color:var(--gold-2)}.hzspic svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
     '.hzhelp{line-height:2;font-size:14px}.hzhelp ol{padding-right:20px;margin:10px 0}' +
+    '.hzfbrow{display:flex;gap:8px}.hzfbrow input{flex:1;min-width:0}' +
     '.hzaskl{color:var(--gold-2);font-weight:800;text-decoration:underline;margin-right:6px;white-space:nowrap}#hzask{display:none!important}button.hzaskl{background:none;border:0;font:inherit;cursor:pointer;opacity:.7;display:inline-flex;align-items:center;gap:4px;text-decoration:none;padding:0}button.hzaskl svg{flex:none}';
   document.head.appendChild(st);
 
@@ -46,9 +47,9 @@
   if (standalone) setI();
   window.addEventListener('appinstalled', function () { setI(); dp = null; window.__hzdp = null; });
   var ib = document.createElement('button'); ib.id = 'hzin'; ib.className = 'hzib'; ib.type = 'button'; ib.setAttribute('data-tip', 'تثبيت التطبيق'); ib.setAttribute('aria-label', 'تثبيت التطبيق'); ib.innerHTML = IC.dl;
-  if (!standalone && hb) hb.appendChild(ib);              // جوه التطبيق مفيش أيقونة. في المتصفح بتفضل ظاهرة
+  if (!standalone && hb) hb.appendChild(ib); // جوه التطبيق مفيش أيقونة. في المتصفح بتفضل ظاهرة
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); dp = e; window.__hzdp = e; try { localStorage.removeItem('hz_inst'); } catch (x) {} });
-  if (dp) { try { localStorage.removeItem('hz_inst'); } catch (x) {} }   // الحدث اتلقط بدري: يبقى التطبيق مش متثبت
+  if (dp) { try { localStorage.removeItem('hz_inst'); } catch (x) {} } // الحدث اتلقط بدري: يبقى التطبيق مش متثبت
   try { if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (a) { if (a && a.length) setI(); }).catch(function () {}); } catch (e) {}
   function browser() {
     if (/FBAN|FBAV|Instagram|TikTok|musical_ly|Line\/|Snapchat|Twitter|WhatsApp|; wv\)/i.test(UA)) return 'inapp';
@@ -82,12 +83,12 @@
     var ob = o.querySelector('#hzob'); if (ob) ob.onclick = function () { location.href = 'intent://' + location.host + location.pathname + location.search + '#Intent;scheme=https;action=android.intent.action.VIEW;end'; };
   }
   ib.onclick = function () {
-    if (dp) {                                                 // الحدث بيتستخدم مرة واحدة بس. بعدها الدوسة التانية تفتح الخطوات
+    if (dp) { // الحدث بيتستخدم مرة واحدة بس. بعدها الدوسة التانية تفتح الخطوات
       var q = dp; dp = null; window.__hzdp = null;
       try { q.prompt(); if (q.userChoice) q.userChoice.then(function (r) { if (r && r.outcome === 'accepted') setI(); }, function () {}); } catch (e) { help(false); }
       return;
     }
-    if (getI()) {                                              // متثبت فعلاً: حاول تفتحه بدل ما تثبّته تاني
+    if (getI()) { // متثبت فعلاً: حاول تفتحه بدل ما تثبّته تاني
       help(true);
       try { var w = window.open(location.origin + location.pathname, '_blank'); } catch (e) {}
       return;
@@ -128,7 +129,7 @@
   /* الدعم وخدمة العملاء: أسئلة شائعة (من الشيت) + زرار واتساب */
   function supportPanel() {
     var o = ovl('hzsup'), faq = window.__hzFAQ || [], num = String(sset('واتساب_الدعم') || WHATSAPP || '').replace(/\D/g, '');
-    var h = '<h3><span>الدعم وخدمة العملاء</span><button class="hzx" type="button">' + IC.x + '</button></h3><div class="hzhelp">';
+    var h = '<h3><span>الدعم وخدمة العملاء</span><button class="hzx" type="button" aria-label="إغلاق">×</button></h3><div class="hzhelp">';
     if (faq.length) h += '<div class="hzfaq">' + faq.map(function (f, i) { return '<details><summary>' + E(f.q) + '</summary><p>' + E(f.a) + '</p></details>'; }).join('') + '</div>';
     h += '<p class="hzm" style="margin:10px 0">لو لسه محتاج مساعدة، كلمنا على واتساب ونرد عليك بأسرع وقت.</p>';
     if (num) h += '<a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/' + num + '?text=' + encodeURIComponent(sset('رسالة_الدعم') || 'أهلاً HoodZilla، محتاج مساعدة في') + '">كلّمنا على واتساب</a>';
@@ -138,15 +139,16 @@
   /* آراء واقتراحات: بتتسجل في الشيت (تاب آراء العملاء) وبتتبعتلك على واتساب */
   function feedbackPanel() {
     if (sset('آراء_واقتراحات_مفعلة') === 'لا') return;
-    var o = ovl('hzfbk'), nm = (lsGet('hz_fbname') || '');
-    o.querySelector('.hzs').innerHTML = '<h3><span>آراء واقتراحات</span><button class="hzx" type="button">' + IC.x + '</button></h3><div class="hzhelp" id="hzfbb"><p class="hzm" style="margin-bottom:8px">رأيك بيفرق معانا. اكتب أي اقتراح أو ملاحظة على الموقع أو المنتجات.</p><textarea id="hzfbt" rows="5" maxlength="1000" placeholder="اكتب رأيك أو اقتراحك هنا"></textarea><input id="hzfbn" placeholder="اسمك (اختياري)" value="' + E(nm) + '"><div class="hzb" id="hzfbm" role="alert"></div><button class="btn add" type="button" id="hzfbs">إرسال</button></div>';
+    var o = ovl('hzfbk'), nm = (lsGet('hz_fbname') || ''), ph0 = (lsGet('hz_fbphone') || lsGet('hz_phone') || '');
+    o.querySelector('.hzs').innerHTML = '<h3><span>آراء واقتراحات</span><button class="hzx" type="button" aria-label="إغلاق">×</button></h3><div class="hzhelp" id="hzfbb"><p class="hzm" style="margin-bottom:8px">رأيك بيفرق معانا. اكتب أي اقتراح أو ملاحظة على الموقع أو المنتجات.</p><textarea id="hzfbt" rows="5" maxlength="1000" placeholder="اكتب رأيك أو اقتراحك هنا"></textarea><div class="hzfbrow"><input id="hzfbn" placeholder="اسمك (اختياري)" value="' + E(nm) + '"><input id="hzfbp" type="tel" inputmode="tel" autocomplete="tel" placeholder="رقم الفون (اختياري)" value="' + E(ph0) + '"></div><div class="hzb" id="hzfbm" role="alert"></div><button class="btn add" type="button" id="hzfbs">إرسال</button></div>';
     o.classList.add('open'); o.querySelector('.hzx').onclick = function () { o.classList.remove('open'); };
     $$('hzfbs').onclick = function () {
-      var txt = $$('hzfbt').value.trim(), b = $$('hzfbs'), m = $$('hzfbm');
+      var txt = $$('hzfbt').value.trim(), b = $$('hzfbs'), m = $$('hzfbm'), ph = $$('hzfbp').value.trim();
       if (txt.length < 3) { m.textContent = 'اكتب رأيك الأول'; return; }
-      b.disabled = true; m.textContent = 'استنى لحظة...'; lsSet('hz_fbname', $$('hzfbn').value.trim());
+      if (ph && ph.replace(/\D/g, '').length < 8) { m.textContent = 'رقم الفون مش مظبوط. اكتبه صح أو سيبه فاضي'; return; }
+      b.disabled = true; m.textContent = 'استنى لحظة...'; lsSet('hz_fbname', $$('hzfbn').value.trim()); lsSet('hz_fbphone', ph);
       var sid = lsGet('hz_sid') || (function () { var s = Math.random().toString(36).slice(2, 12); lsSet('hz_sid', s); return s; })();
-      postApi({ type: 'feedback', text: txt, name: $$('hzfbn').value.trim(), phone: lsGet('hz_phone') || '', sid: sid, page: (location.hash || '').slice(0, 60), lang: lsGet('hz_lang') === 'en' ? 'en' : 'ar' }, function (r) {
+      postApi({ type: 'feedback', text: txt, name: $$('hzfbn').value.trim(), phone: ph, sid: sid, page: (location.hash || '').slice(0, 60), lang: lsGet('hz_lang') === 'en' ? 'en' : 'ar' }, function (r) {
         b.disabled = false;
         if (r && r.ok) { $$('hzfbb').innerHTML = '<p style="text-align:center;margin:18px 0;color:var(--gold-2);font-weight:800">شكراً لرأيك، وصلنا</p><button class="btn add" type="button" id="hzfbc">تمام</button>'; $$('hzfbc').onclick = function () { o.classList.remove('open'); }; }
         else m.textContent = !r ? 'مشكلة في النت، جرّب تاني' : (r.error === 'rate' ? 'بعتّ كذا رسالة، جرّب بعد شوية' : (r.error === 'short' ? 'اكتب رأيك الأول' : 'حصل خطأ، جرّب تاني'));

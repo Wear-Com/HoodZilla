@@ -1,6 +1,7 @@
 /* FILE: js/32-product-grid-render.js
    عرض شبكة المنتجات: render, getList, skeleton, تدوير صور الكروت
    (جزء من HoodZilla — بيتحمّل بالترتيب من index.html، والـ global scope مشترك بين كل الملفات. راجع FILES-GUIDE.md) */
+var CARD_IDLE_MS = 3500, CARD_SWIPE_PX = 28;
 function showSkeleton() {
 var grid = $('grid');
 grid.innerHTML = '';
@@ -55,25 +56,55 @@ var im = makeImg(x.id, IMG_W, x.alt);
 wrap.appendChild(im);
 return im;
 });
-var state = { i: 0, vis: !io, first: false };
+var tgt = function () {
+if (Object.keys(selColors).length) {
+for (var ci = 0; ci < p.colors.length; ci++) {
+var cc = p.colors[ci];
+if (selColors[cc.name] && cc.imageId) { for (var k = 0; k < list2.length; k++) if (list2[k].id === cc.imageId) return k; }
+}
+}
+return 0;
+};
+var state = { i: tgt(), vis: !io, first: false, hold: false, sx: 0, sy: 0, dn: false, sw: 0, t: null };
+var go = function (n) {
+imgs[state.i].className = '';
+state.i = (n + imgs.length) % imgs.length;
+imgs[state.i].load();
+imgs[state.i].className = 'on';
+};
 var onVis = function (v) {
 state.vis = v;
 if (v && !state.first) {
 state.first = true;
-imgs[0].load();
-imgs[0].className = 'on';
-if (imgs.length > 1) setTimeout(function () { imgs[1].load(); }, 800);
+imgs[state.i].load();
+imgs[state.i].className = 'on';
+if (imgs.length > 1) setTimeout(function () { imgs[(state.i + 1) % imgs.length].load(); }, 800);
 }
 };
 wrap._vis = onVis;
 if (io) io.observe(wrap); else onVis(true);
 if (imgs.length > 1) {
+var touched = function () {
+state.hold = true;
+clearTimeout(state.t);
+state.t = setTimeout(function () {
+state.hold = false;
+var t0 = tgt();
+if (state.vis && t0 !== state.i) go(t0);
+}, CARD_IDLE_MS);
+};
+wrap.addEventListener('pointerdown', function (e) { state.sx = e.clientX; state.sy = e.clientY; state.dn = true; });
+wrap.addEventListener('pointerup', function (e) {
+if (!state.dn) return;
+state.dn = false;
+var dx = e.clientX - state.sx, dy = e.clientY - state.sy;
+if (Math.abs(dx) > CARD_SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.3) { state.sw = Date.now(); go(state.i + (dx < 0 ? 1 : -1)); touched(); }
+});
+wrap.addEventListener('pointercancel', function () { state.dn = false; });
+wrap.addEventListener('click', function (e) { if (Date.now() - state.sw < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
 rotators.push(function () {
-if (!state.vis) return;
-imgs[state.i].className = '';
-state.i = (state.i + 1) % imgs.length;
-imgs[state.i].load();
-imgs[state.i].className = 'on';
+if (!state.vis || state.hold) return;
+go(state.i + 1);
 });
 }
 var nc = imgColors(p).length;
@@ -82,7 +113,7 @@ if (nc > 1) wrap.appendChild(el('div', 'ccount', nc + ' \u0623\u0644\u0648\u0627
 wrap.appendChild(el('div', 'noimg', '\u0644\u0627 \u062a\u0648\u062c\u062f \u0635\u0648\u0631\u0629'));
 }
 wrap.appendChild(el('div', 'codechip', dcode(p.code)));
-if (p.inStock) wrap.appendChild(p.low ? el('div', 'tag low', '\u0622\u062e\u0631 \u0627\u0644\u0642\u0637\u0639') : el('div', 'tag', '\u0645\u062a\u0648\u0641\u0631'));
+if (p.inStock) wrap.appendChild(p.low ? el('div', 'tag low', '\u0622\u062e\u0631 \u0627\u0644\u0642\u0637\u0639') : p.nw ? el('div', 'tag', '\u0645\u0636\u0627\u0641 \u062d\u062f\u064a\u062b\u0627\u064b') : el('div', 'tag', '\u0645\u062a\u0648\u0641\u0631'));
 else if (p.soon) wrap.appendChild(el('div', 'badge soonx', '\u062c\u0627\u064a \u0642\u0631\u064a\u0628'));
 else wrap.appendChild(el('div', 'badge', '\u0646\u0641\u0630'));
 if (p.soon && p.inStock) wrap.appendChild(el('div', 'soonb u', '\u062c\u0627\u064a \u0642\u0631\u064a\u0628'));

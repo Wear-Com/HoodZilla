@@ -29,6 +29,12 @@
   var isDesk = function () { try { return matchMedia('(hover:hover) and (pointer:fine)').matches; } catch (e) { return false; } };
   window.__hzLoadGeo = function () { loadGeo(); };
   window.__hzPhone = function () { return CUST.phone || (PROF && PROF.phone) || ''; };
+  window.__hzCustReload = function () {                      // تغيير الحساب: نعيد تحميل بيانات العميل المحفوظة للحساب الجديد
+    try { CUST = JSON.parse(localStorage.getItem('hz_cust') || '{}') || {}; } catch (e) { CUST = {}; }
+    PAY = CUST.pay || 'cod'; NEWADDR = false;
+    var f = $$('hzf'); if (f) f.remove();
+    try { if ($$('cart').classList.contains('open') && cart.length) renderCart(); } catch (e) {}
+  };
   function on(k, d) { var v = SET[k]; return v === undefined || v === '' || v === null ? d : String(v) !== 'لا'; }
   function depOn() { return on('العربون_مفعل', true); }
   function fullOn() { return on('الدفع_الكامل_متاح', true); }
@@ -61,19 +67,36 @@
     return null;
   }
   // السيرفر بيبعت المحافظات مضغوطة (g: {محافظة: [[مدينة, رقم_المنطقة]]} و z: قايمة الأسعار)، هنا بنفكّها للشكل اللي باقي الكود شغال بيه
-  var geoTry = 0, geoErr = false;
+  var geoTry = 0, geoErr = false, geoFresh = false, geoSig = '', GK = 'hz_geo_c';
   function expandGeo(d) {
     if (d.geo) return d.geo;
     var G = {}; Object.keys(d.g || {}).forEach(function (k) { G[k] = d.g[k].map(function (x) { var z = x[1] >= 0 ? (d.z || [])[x[1]] : null; return { c: x[0], ok: !!z, p: z ? z.p : 0, e: z ? z.e : '' }; }); });
     return G;
   }
-  function geoFail() { if (geoTry < 3) { geoTry++; setTimeout(function () { if (!GEO) loadGeo(); }, 2000 * geoTry); } else { geoErr = true; fillGov(); } }
+  // نسخة محفوظة من المحافظات (24 ساعة) عشان تظهر فوراً على الفون حتى لو الاتصال بالسيرفر بطيء، وبعدها بتتحدّث من السيرفر
+  function geoCacheGet() { try { var o = JSON.parse(localStorage.getItem(GK) || 'null'); if (o && o.d && o.d.g && Date.now() - o.t < 864e5) return o.d; } catch (e) {} return null; }
+  function geoCachePut(d) { try { localStorage.setItem(GK, JSON.stringify({ t: Date.now(), d: d })); } catch (e) {} }
+  function geoFail() { geoLoading = false; if (geoTry < 4) { geoTry++; setTimeout(function () { if (!geoFresh) loadGeo(); }, 1500 * geoTry); } else if (!GEO) { geoErr = true; fillGov(); } }
+  function geoGot(d) {
+    geoLoading = false; geoFresh = true; geoErr = false; geoCachePut(d);
+    var sig = JSON.stringify(d.g || d.geo || {}) + JSON.stringify(d.z || []);
+    if (GEO && sig === geoSig) return;                                  // نفس البيانات: مفيش داعي نعيد رسم القوايم
+    geoSig = sig; GEO = expandGeo(d); window.__hzGeo = GEO; fillGov(); upd();
+  }
   function loadGeo() {
-    if (GEO || geoLoading) return;
+    if (geoFresh || geoLoading) return;
+    if (!GEO) { var cd = geoCacheGet(); if (cd) { geoSig = JSON.stringify(cd.g || {}) + JSON.stringify(cd.z || []); GEO = expandGeo(cd); window.__hzGeo = GEO; fillGov(); upd(); } }
     geoLoading = true;
-    var nm = 'geo_' + Date.now(), s = document.createElement('script');
-    window[nm] = function (d) { geoLoading = false; if (d && d.ok && (d.g || d.geo)) { GEO = expandGeo(d); window.__hzGeo = GEO; geoErr = false; fillGov(); upd(); } else geoFail(); delete window[nm]; s.remove(); };
-    s.onerror = function () { geoLoading = false; geoFail(); s.remove(); };
+    var nm = 'geo_' + Date.now(), s = document.createElement('script'), fin = false, tm = null;
+    function ok(d) { if (fin) return; fin = true; clearTimeout(tm); geoGot(d); }
+    function viaFetch() {                                              // لو الـscript اتعطّل (متصفحات الفون): نجرّب fetch عادي مرة
+      try { fetch(API_URL + '?what=geo').then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok && (d.g || d.geo)) ok(d); else if (!fin) { fin = true; geoFail(); } }).catch(function () { if (!fin) { fin = true; geoFail(); } }); }
+      catch (e) { if (!fin) { fin = true; geoFail(); } }
+    }
+    function bad() { if (fin) return; clearTimeout(tm); viaFetch(); tm = setTimeout(function () { if (!fin) { fin = true; geoFail(); } }, 12000); }
+    window[nm] = function (d) { try { if (d && d.ok && (d.g || d.geo)) ok(d); else bad(); } finally { delete window[nm]; s.remove(); } };
+    s.onerror = function () { s.remove(); bad(); };
+    tm = setTimeout(bad, 10000);                                      // الرد مجاش ولا فيه خطأ: متفضلش على "جاري تحميل" للأبد
     s.src = API_URL + '?what=geo&callback=' + nm;
     document.body.appendChild(s);
   }
@@ -143,20 +166,22 @@
   }
   function fillCity() {
     var c = $$('hzc'); if (!c) return;
-    c.innerHTML = '<option value="">اختار المدينة</option>';
+    c.innerHTML = '<option value="">' + (CUST.gov ? 'اختار المدينة' : 'اختار المحافظة الأول') + '</option>';
     (GEO && GEO[CUST.gov] || []).forEach(function (x) { var o = el('option', '', x.c + (x.ok ? '' : ' (غير متاح)')); o.value = x.c; if (!x.ok) o.disabled = true; c.appendChild(o); });
     c.value = CUST.city || '';
   }
 
   // ---- عناوين محفوظة (من حساب العميل) ----
   var NEWADDR = false;
+  function hzEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function addrBox() {
     var b = $$('hzsvb'); if (!b) return;
     var a = PROF && PROF.addrs || [], h = '';
     var si = -1; a.forEach(function (x, i) { if (si < 0 && x.gov === CUST.gov && x.city === CUST.city && x.a === CUST.address) si = i; });
     var savedMode = a.length && si >= 0 && !NEWADDR;
     if (a.length) {
-      h += '<select id="hzsvs"><option value="">اختار عنوان محفوظ</option>' + a.map(function (x, i) { return '<option value="' + i + '">' + (x.l || 'عنوان') + ' - ' + x.city + '</option>'; }).join('') + '<option value="new">استخدم عنوان تاني</option></select>';
+      h += '<select id="hzsvs"><option value="" disabled>اختار عنوان محفوظ</option>' + a.map(function (x, i) { return '<option value="' + i + '">' + hzEsc(x.l || 'عنوان') + ' - ' + hzEsc(x.city) + '</option>'; }).join('') + '<option value="new">استخدم عنوان تاني</option></select>';
+      if (savedMode) h += '<div class="hzsvi" style="margin:6px 2px 0;font-size:12.5px;line-height:1.8;color:var(--muted)">' + hzEsc([a[si].gov, a[si].city, a[si].a].join(' - ')) + '</div>';
     }
     var hide = savedMode ? 'none' : '';
     ['hzg', 'hzc'].forEach(function (i) { if ($$(i)) $$(i).parentNode.style.display = hide; });
@@ -168,7 +193,7 @@
     if (b2) b2.innerHTML = sv;
     b.innerHTML = h;
     var s = $$('hzsvs');
-    if (s) s.value = savedMode ? String(si) : (NEWADDR ? 'new' : '');
+    if (s) { if (savedMode) s.value = String(si); else if (NEWADDR) s.value = 'new'; else s.selectedIndex = 0; }
     if (s) s.onchange = function () {
       NEWADDR = this.value === 'new';
       if (this.value === 'new') { CUST.gov = ''; CUST.city = ''; CUST.address = ''; }
@@ -438,17 +463,22 @@
         if (!r && ++tries < 3) { setTimeout(go, 1500 * tries); return; }
         sending = false;
         if (r && r.ok) {
-          track('Lead', { content_ids: snap.map(function (i) { return i.code; }), num_items: pr.n, value: pr.total, currency: 'EGP', eventID: OID });
-          var wa = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(msgFor(r.inv, r.trackUrl, pr, snap));
-          cart = []; saveCart(); updateBadge(); promoApplied = null; savePromo(); PF = null; savePF(); UP = { state: 'idle', thumb: '', b64: '' }; OID = ''; CUST.amt = ''; save(); payKey = '';
-          if (window.turnstile && cfId !== null && cfId !== -1) { try { window.turnstile.reset(cfId); } catch (e) {} } CF = '';
-          var D = { res: r, wa: wa, pr: pr, items: snap };
-          renderCart(); showDone(D, true);
-          if (isDesk()) {                                                   // الكمبيوتر: واتساب في تاب جديد، والموقع يفضل قدامه
-            if (popWin && !popWin.closed) { try { popWin.location.href = wa; beacon({ type: 'wa_click', inv: r.inv, tk: r.tk }); } catch (e) {} popWin = null; }
-          } else {                                                          // الموبايل: واتساب على طول (الموقع يفضل ورا)
-            setTimeout(function () { beacon({ type: 'wa_click', inv: r.inv, tk: r.tk }); window.location.href = wa; }, HZ.OPEN_WA_DELAY);
-          }
+          // كل خطوة لوحدها في try: أي خطأ في خطوة مينعش باقي الخطوات ولا يسيب الزرار مطفي على "بنسجّل طلبك"
+          var wa = 'https://wa.me/' + WHATSAPP, D = null;
+          try { wa = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(msgFor(r.inv, r.trackUrl, pr, snap)); } catch (x1) { try { window.hzReport('order-ui', 'msgFor: ' + (x1 && x1.message)); } catch (x) {} }
+          try { track('Lead', { content_ids: snap.map(function (i) { return i.code; }), num_items: pr.n, value: pr.total, currency: 'EGP', eventID: OID }); } catch (x2) {}
+          try { cart = []; saveCart(); updateBadge(); promoApplied = null; savePromo(); PF = null; savePF(); UP = { state: 'idle', thumb: '', b64: '' }; OID = ''; CUST.amt = ''; save(); payKey = ''; } catch (x3) { try { window.hzReport('order-ui', 'reset: ' + (x3 && x3.message)); } catch (x) {} }
+          try { if (window.turnstile && cfId !== null && cfId !== -1) window.turnstile.reset(cfId); } catch (x4) {} CF = '';
+          try { D = { res: r, wa: wa, pr: pr, items: snap }; renderCart(); showDone(D, true); } catch (x5) { try { window.hzReport('order-ui', 'done: ' + (x5 && x5.message)); } catch (x) {} }
+          try { upd(); } catch (x6) {}
+          try {
+            if (isDesk()) {                                                 // الكمبيوتر: واتساب في تاب جديد، والموقع يفضل قدامه
+              if (popWin && !popWin.closed) { popWin.location.href = wa; beacon({ type: 'wa_click', inv: r.inv, tk: r.tk }); }
+              popWin = null;
+            } else {                                                        // الموبايل: واتساب على طول (الموقع يفضل ورا)
+              setTimeout(function () { beacon({ type: 'wa_click', inv: r.inv, tk: r.tk }); window.location.href = wa; }, HZ.OPEN_WA_DELAY);
+            }
+          } catch (x7) { closePop(); }
           return;
         }
         closePop();
