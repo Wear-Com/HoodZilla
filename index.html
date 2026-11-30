@@ -14,6 +14,15 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<!-- شاشة البداية (بند 9-د/هـ): الستايل هنا inline عشان تظهر من أول لحظة في المتصفح والتطبيق، قبل أي ملف css -->
+<style>
+#hzboot{position:fixed;inset:0;z-index:9999;background:#1c1812;transition:opacity .45s ease}
+#hzboot img{position:absolute;left:50%;top:50%;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%}
+#hzboot b{position:absolute;left:0;right:0;top:calc(50% + 82px);text-align:center;font-family:Cairo,Tahoma,Arial,sans-serif;font-weight:800;letter-spacing:2px;color:#f3dca6;font-size:17px;animation:hzbt .5s ease .15s both}
+@keyframes hzbt{from{opacity:0;transform:translateY(6px)}}
+</style>
+<noscript><style>#hzboot{display:none}</style></noscript>
+<link rel="preload" as="image" href="Assets/icon-512.png">
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
@@ -47,7 +56,7 @@ rel="stylesheet">
 <script src="js/01-early-install-capture.js"></script>
 </head>
 <body>
-<div id="hzboot" aria-hidden="true"><img src="Assets/logo_hoodzilla.png" alt="" onerror="var n=(+this.getAttribute('data-n')||0),x=['jpg','jpeg','webp'];this.setAttribute('data-n',n+1);if(x[n])this.src='Assets/logo_hoodzilla.'+x[n];else this.style.display='none'"><b>HoodZilla Store</b></div>
+<div id="hzboot" aria-hidden="true"><img src="Assets/icon-512.png" alt="" width="128" height="128" decoding="sync" fetchpriority="high" onerror="this.style.display='none'"><b>HoodZilla Store</b></div>
 <script src="js/02-boot-splash.js"></script>
 <header class="hero">
 <div class="brand" id="brand"></div>
